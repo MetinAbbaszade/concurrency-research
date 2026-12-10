@@ -2,7 +2,7 @@
 # Runs every scenario RUNS times (all scenarios interleaved within each run) and writes:
 #   results/raw/<lang>_<scenario>_<run>.csv   per-job timestamps
 #   results/wall_times.csv                    lang,scenario,run,wall_ms
-#   results/loc.txt                           cloc output
+#   results/loc.txt, results/loc_baseline.txt cloc output (see loc.sh)
 # A run killed by the timeout is recorded in wall_times.csv with wall_ms=hung (and has no raw CSV).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -53,4 +53,4 @@ for run in $(seq 1 "$RUNS"); do
     --out "$RAW/python_cpu_process_$run.csv" >> "$WALL"
 done
 
-cloc --quiet --by-file go/pool.go python/pool.py > results/loc.txt
+./loc.sh
