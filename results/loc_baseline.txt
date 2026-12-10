@@ -1,5 +1,5 @@
 Baseline-only versions from commit c029d99ac7ad44de0739b358702306b53921f46f (first commit containing go/pool.go)
-github.com/AlDanial/cloc v 2.12  T=0.00 s (446.9 files/s, 20334.7 lines/s)
+github.com/AlDanial/cloc v 2.12  T=0.00 s (415.5 files/s, 18903.6 lines/s)
 -------------------------------------------------------------------------------
 File                             blank        comment           code
 -------------------------------------------------------------------------------

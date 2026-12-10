@@ -3,6 +3,8 @@
 #   results/raw/<lang>_<scenario>_<run>.csv   per-job timestamps
 #   results/wall_times.csv                    lang,scenario,run,wall_ms
 #   results/loc.txt, results/loc_baseline.txt cloc output (see loc.sh)
+#   results/summary.md                        summary table (python/stats.py --md)
+#   results/charts/*.png                      timelines (python/plot.py)
 # A run killed by the timeout is recorded in wall_times.csv with wall_ms=hung (and has no raw CSV).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -54,3 +56,6 @@ for run in $(seq 1 "$RUNS"); do
 done
 
 ./loc.sh
+"$PY" python/stats.py --md
+"$PY" python/plot.py
+"$PY" python/stats.py
