@@ -1,0 +1,7 @@
+Go version:      go1.27.5 darwin/arm64
+Python version:  3.15.0 (/opt/homebrew/bin/python3)
+OS:              macOS 26.5 (build 25F71), arm64
+CPU model:       Apple M4
+Logical cores:   10 (4 performance + 6 efficiency, no SMT)
+cloc version:    2.12
+matplotlib:      3.11.2 (in .venv, Python 3.15.0)
