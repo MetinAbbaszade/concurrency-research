@@ -5,3 +5,4 @@ CPU model:       Apple M4
 Logical cores:   10 (4 performance + 6 efficiency, no SMT)
 cloc version:    2.12
 matplotlib:      3.11.2 (in .venv, Python 3.15.0)
+Python GIL:      enabled (sys._is_gil_enabled() == True; not a free-threaded build)
