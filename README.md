@@ -25,7 +25,10 @@ The versions we used are in `results/environment.txt`.
 ```sh
 python3 -m venv .venv
 .venv/bin/pip install matplotlib
+chmod +x run_all.sh loc.sh
 ```
+
+All commands below are run from the project root.
 
 ## Reproduce everything
 
@@ -33,7 +36,7 @@ python3 -m venv .venv
 ./run_all.sh
 ```
 
-This takes about 2.5 minutes. It:
+This takes about 2.5 minutes and **overwrites** everything in `results/`. It:
 
 1. builds the Go binary once (`go/pool`), so compile time isn't measured
 2. runs every scenario 10 times, all scenarios interleaved within each round
@@ -47,6 +50,110 @@ This takes about 2.5 minutes. It:
 
 Timings are measured inside each program, from right before the jobs are spawned until all have finished.
 Process start-up is excluded in both languages.
+
+## Run one scenario by hand
+
+Useful for a quick check or a live demo. These commands write to `/tmp`, so they don't touch `results/`.
+
+### Program options
+
+| Program | Option | Meaning |
+|---|---|---|
+| both | `--out FILE` | CSV file for the per-job rows |
+| both | `--run N`, `--scenario NAME` | labels written into the CSV and the printed line (defaults: `1`, `baseline`) |
+| `go/pool` | `--cpu` | job 4 busy-spins 1 s instead of sleeping |
+| `go/pool` | `--callfree` | with `--cpu`: spin in a loop with no function calls |
+| `python/pool.py` | `--cpu inline` | job 4 spins on the event-loop thread |
+| `python/pool.py` | `--cpu thread` | job 4 spins in a `ThreadPoolExecutor` |
+| `python/pool.py` | `--cpu process` | job 4 spins in a `ProcessPoolExecutor` |
+
+Each program prints one line, `lang,scenario,run,wall_ms`, and writes one CSV row per job to `--out`.
+
+### Go
+
+Build once (after any change to `pool.go`):
+
+```sh
+(cd go && go build -o pool .)
+```
+
+```sh
+# baseline
+./go/pool --scenario baseline --out /tmp/go_baseline.csv
+
+# cpu
+./go/pool --scenario cpu --cpu --out /tmp/go_cpu.csv
+
+# cpu_gomaxprocs1
+GOMAXPROCS=1 ./go/pool --scenario cpu_gomaxprocs1 --cpu --out /tmp/go_cpu_gomaxprocs1.csv
+
+# cpu_gomaxprocs1_noasyncpreempt
+GOMAXPROCS=1 GODEBUG=asyncpreemptoff=1 ./go/pool --scenario cpu_gomaxprocs1_noasyncpreempt --cpu \
+  --out /tmp/go_cpu_gomaxprocs1_noasyncpreempt.csv
+
+# cpu_callfree_gomaxprocs1
+GOMAXPROCS=1 ./go/pool --scenario cpu_callfree_gomaxprocs1 --cpu --callfree \
+  --out /tmp/go_cpu_callfree_gomaxprocs1.csv
+
+# cpu_callfree_gomaxprocs1_noasyncpreempt: expected NOT to finish. Stop it with Ctrl+C.
+GOMAXPROCS=1 GODEBUG=asyncpreemptoff=1 ./go/pool --scenario cpu_callfree_gomaxprocs1_noasyncpreempt --cpu --callfree \
+  --out /tmp/go_cpu_callfree_gomaxprocs1_noasyncpreempt.csv
+```
+
+Check the Go pool for data races (slower, so don't use these timings):
+
+```sh
+(cd go && go run -race . --out /tmp/go_race.csv)
+```
+
+### Python
+
+```sh
+# baseline
+.venv/bin/python python/pool.py --scenario baseline --out /tmp/python_baseline.csv
+
+# cpu
+.venv/bin/python python/pool.py --scenario cpu --cpu inline --out /tmp/python_cpu.csv
+
+# cpu_thread
+.venv/bin/python python/pool.py --scenario cpu_thread --cpu thread --out /tmp/python_cpu_thread.csv
+
+# cpu_process
+.venv/bin/python python/pool.py --scenario cpu_process --cpu process --out /tmp/python_cpu_process.csv
+```
+
+asyncio's debug mode reports the blocked event loop itself (look for `Executing <Task ...> took ... seconds`):
+
+```sh
+PYTHONASYNCIODEBUG=1 .venv/bin/python python/pool.py --cpu inline --out /tmp/python_debug.csv
+```
+
+### Reading a CSV
+
+```sh
+cat /tmp/python_cpu.csv
+```
+
+For each job, `end_ms - start_ms` is how long it really took. A sleep job should take about 100 ms; much longer
+means it was stuck waiting for the CPU. `start_ms` is recorded after the job gets its semaphore slot, so time
+spent waiting for a slot is not included.
+
+### Function-colouring demo
+
+```sh
+.venv/bin/python python/colouring_demo.py
+```
+
+### Analysis only (no new runs)
+
+Recompute statistics and charts from the existing data in `results/`:
+
+```sh
+./loc.sh                              # results/loc.txt, results/loc_baseline.txt
+.venv/bin/python python/stats.py      # print the statistics table
+.venv/bin/python python/stats.py --md # write results/summary.md
+.venv/bin/python python/plot.py       # write results/charts/*.png
+```
 
 ## Scenarios
 
@@ -71,9 +178,17 @@ already in their 100 ms sleep, so a blocked event loop shows up directly as stre
 - `python/stats.py`: prints the per-scenario statistics; `--md` writes `results/summary.md`.
 - `python/plot.py`: Gantt-style timelines, one per scenario group. Each panel shows the run whose wall time is
   closest to the scenario's median.
-- `python/colouring_demo.py`: runnable examples of function colouring in Python:
-  `.venv/bin/python python/colouring_demo.py`.
+- `python/colouring_demo.py`: runnable examples of function colouring in Python.
 - `loc.sh`: line counts (also called by `run_all.sh`).
+
+## Troubleshooting
+
+| Error | Fix |
+|---|---|
+| `permission denied: ./run_all.sh` | `chmod +x run_all.sh loc.sh` |
+| `./go/pool: No such file or directory` | build it: `(cd go && go build -o pool .)` |
+| `No module named matplotlib` | run the setup step, and use `.venv/bin/python`, not the system `python3` |
+| `go: command not found` | install Go (`brew install go` on macOS) |
 
 ## Notes on interpreting results
 
